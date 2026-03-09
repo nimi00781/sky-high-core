@@ -1,0 +1,306 @@
+openapi: 3.0.3
+info:
+  title: SkyHigh Core API
+  version: 1.0.0
+  description: REST API for SkyHigh Airlines digital check-in backend.
+servers:
+  - url: http://localhost:8080
+paths:
+  /api/flights/{flightId}/seat-map:
+    get:
+      summary: Get seat map for a flight
+      parameters:
+        - name: flightId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Seat map for the flight
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SeatDto'
+
+  /api/flights/{flightId}/seats/{seatNumber}/hold:
+    post:
+      summary: Hold a seat for a passenger (2-minute reservation)
+      parameters:
+        - name: flightId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: seatNumber
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SeatHoldRequest'
+      responses:
+        '200':
+          description: Seat successfully held
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeatHoldResponse'
+        '409':
+          description: Seat not available or already held
+
+  /api/seat-holds/{holdId}/confirm:
+    post:
+      summary: Confirm a held seat for a check-in session
+      parameters:
+        - name: holdId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SeatConfirmRequest'
+      responses:
+        '200':
+          description: Seat confirmed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeatAssignmentResponse'
+        '400':
+          description: Invalid check-in session state or payment missing
+        '410':
+          description: Seat hold expired
+        '409':
+          description: Seat conflict
+
+  /api/checkins:
+    post:
+      summary: Start a check-in session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckInStartRequest'
+      responses:
+        '200':
+          description: Check-in session created or reused
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckInSessionResponse'
+
+  /api/checkins/{sessionId}:
+    get:
+      summary: Get details of a check-in session
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Check-in session details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckInSessionResponse'
+
+  /api/checkins/{sessionId}/baggage:
+    post:
+      summary: Add baggage to a check-in session
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddBaggageRequest'
+      responses:
+        '200':
+          description: Updated check-in session after baggage
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckInSessionResponse'
+
+  /api/checkins/{sessionId}/complete:
+    post:
+      summary: Complete a check-in session
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Check-in completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckInSessionResponse'
+        '400':
+          description: Invalid state (e.g., payment not completed)
+
+  /api/payments/callback:
+    post:
+      summary: Payment provider callback (simulated)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentCallbackRequest'
+      responses:
+        '200':
+          description: Callback processed
+
+components:
+  schemas:
+    SeatDto:
+      type: object
+      properties:
+        id:
+          type: integer
+        seatNumber:
+          type: string
+        seatClass:
+          type: string
+        state:
+          type: string
+          enum: [AVAILABLE, HELD, CONFIRMED]
+
+    SeatHoldRequest:
+      type: object
+      required: [passengerId]
+      properties:
+        passengerId:
+          type: string
+
+    SeatHoldResponse:
+      type: object
+      properties:
+        holdId:
+          type: integer
+        seatId:
+          type: integer
+        seatNumber:
+          type: string
+        passengerId:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+
+    SeatConfirmRequest:
+      type: object
+      required: [checkInSessionId]
+      properties:
+        checkInSessionId:
+          type: integer
+
+    SeatAssignmentResponse:
+      type: object
+      properties:
+        assignmentId:
+          type: integer
+        seatId:
+          type: integer
+        seatNumber:
+          type: string
+        passengerId:
+          type: string
+        checkInSessionId:
+          type: integer
+        flightId:
+          type: integer
+        assignedAt:
+          type: string
+          format: date-time
+
+    CheckInStartRequest:
+      type: object
+      required: [flightId, passengerId]
+      properties:
+        flightId:
+          type: integer
+        passengerId:
+          type: string
+
+    CheckInSessionResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        flightId:
+          type: integer
+        passengerId:
+          type: string
+        status:
+          type: string
+          enum: [IN_PROGRESS, WAITING_FOR_PAYMENT, COMPLETED, CANCELLED]
+        totalBaggageWeight:
+          type: number
+          format: double
+        requiresAdditionalFee:
+          type: boolean
+        paymentId:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    BaggageItemRequest:
+      type: object
+      required: [weightKg]
+      properties:
+        weightKg:
+          type: number
+          format: double
+        description:
+          type: string
+          nullable: true
+
+    AddBaggageRequest:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BaggageItemRequest'
+
+    PaymentCallbackRequest:
+      type: object
+      required: [externalPaymentId, status]
+      properties:
+        externalPaymentId:
+          type: string
+        status:
+          type: string
+          description: Payment status from provider (e.g., AUTHORIZED, FAILED)
+

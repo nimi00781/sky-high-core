@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: skyhigh-core
+  datasource:
+    url: jdbc:postgresql://localhost:5432/skyhigh_core
+    username: skyhigh
+    password: skyhigh
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: true
+    open-in-view: false
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
